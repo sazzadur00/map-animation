@@ -1,0 +1,218 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="/node_modules/maplibre-gl/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#17456b;font-family:"Noto Sans",Arial,sans-serif}
+ #map{position:absolute;inset:0}
+ #vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(6,18,32,.42) 100%)}
+ #svg{position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none}
+ #svg .softfill{mix-blend-mode:soft-light}
+ .card{position:absolute;left:0;right:0;margin:0 auto;width:max-content;max-width:1000px;background:#14213d;color:#fff;font-weight:900;
+   letter-spacing:.02em;text-align:center;border-radius:18px;padding:18px 34px;box-shadow:0 10px 30px rgba(0,0,0,.35);white-space:nowrap}
+ #big{top:120px;font-size:88px}
+ #fact{top:250px;font-size:58px;background:#b3001b}
+ #label{position:absolute;background:#fff;color:#14213d;font-weight:900;font-size:42px;padding:9px 20px;border-radius:12px;
+   box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:nowrap;transform:translate(-50%,-130%)}
+ #approx{position:absolute;background:rgba(20,33,61,.85);color:#ffd60a;font-weight:800;font-size:30px;padding:6px 16px;border-radius:10px;white-space:nowrap;transform:translate(-50%,-50%)}
+ .icon{position:absolute;width:184px;height:184px;margin:-92px 0 0 -92px;background:#fff;border:7px solid #14213d;border-radius:50%;
+   box-shadow:0 12px 32px rgba(0,0,0,.4),0 0 42px rgba(255,214,10,.55);display:flex;align-items:center;justify-content:center}
+ .icon svg{width:132px;height:132px}
+ .ship{position:absolute;width:104px;height:104px;margin:-52px 0 0 -52px;background:#fff;border:6px solid #14213d;border-radius:50%;
+   box-shadow:0 10px 26px rgba(0,0,0,.45),0 0 34px rgba(255,214,10,.6);display:flex;align-items:center;justify-content:center}
+ .ship svg{width:80px;height:80px}
+ .ring{position:absolute;inset:-14px;border:9px solid #d90429;border-radius:50%;pointer-events:none}
+ #caption{position:absolute;left:60px;right:60px;bottom:170px;text-align:center;color:#fff;font-size:62px;font-weight:900;
+   line-height:1.18;text-shadow:0 4px 0 #14213d,0 8px 24px rgba(0,0,0,.55)}
+ #caption .cur{background:#ffb703;color:#14213d;padding:0 14px;border-radius:12px;text-shadow:none}
+ #attrib{position:absolute;right:16px;bottom:14px;color:#fff;font-size:25px;background:rgba(10,25,40,.62);padding:5px 14px;border-radius:8px}
+ #sources{position:absolute;left:40px;bottom:66px;color:#fff;font-size:25px;background:rgba(10,25,40,.62);padding:5px 14px;border-radius:8px}
+</style></head><body>
+<div id="map"></div><div id="vignette"></div><svg id="svg"></svg>
+<div id="big" class="card" style="opacity:0"></div>
+<div id="fact" class="card" style="opacity:0"></div>
+<div id="label" style="opacity:0"></div>
+<div id="approx" style="opacity:0">route approx.</div>
+<div id="icons"></div>
+<div id="caption"></div>
+<div id="sources" style="opacity:0">Sources: Britannica · Natural Earth · routes approx.</div>
+<div id="attrib">© OpenStreetMap contributors · Protomaps</div>
+<script src="/node_modules/pmtiles/dist/pmtiles.js"></script>
+<script type="module">
+import * as maplibregl from '/node_modules/maplibre-gl/dist/maplibre-gl.mjs';
+const protocol=new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles',protocol.tile);
+const style=await (await fetch('/style.json')).json();
+const regions=await (await fetch('/regions.json')).json();
+const mapEl=document.getElementById('map');
+const map=new maplibregl.Map({container:'map',style,center:[10,58],zoom:3.55,attributionControl:false,interactive:false,fadeDuration:0,canvasContextAttributes:{preserveDrawingBuffer:true}});
+window.__map=map; window.__errors=[]; map.on('error',e=>window.__errors.push(String(e.error&&e.error.message||e)));
+map.on('load',()=>{window.__loaded=true;});
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ss=x=>{x=clamp(x);return x*x*(3-2*x)};               // smoothstep
+const cubic=x=>{x=clamp(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2}; // easeInOutCubic
+const lerp=(a,b,f)=>a+(b-a)*f;
+function env(t,tin,tout,fin=.7,fout=.7){ // 0.7s tutorial fades by default
+  if(t<tin||t>tout) return {o:0,s:.6};
+  const i=cubic((t-tin)/fin), o=1-cubic((t-(tout-fout))/fout);
+  const pop=1+.18*Math.sin(clamp((t-tin)/Math.min(fin,.3))*Math.PI);
+  return {o:Math.min(i,o),s:(.6+.4*cubic((t-tin)/.3))*pop};
+}
+const P=c=>map.project(c);
+function pathOf(coords){return coords.map((c,i)=>{const p=P(c);return (i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)}).join(' ')}
+function polyPath(geom){
+  const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;
+  return polys.map(poly=>poly.map(ring=>pathOf(ring)+' Z').join(' ')).join(' ');
+}
+function partial(coords,f){
+  const pts=coords.map(c=>P(c)); let total=0; const seg=[];
+  for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);seg.push(d);total+=d}
+  let want=total*f, out=[pts[0]];
+  for(let i=1;i<pts.length;i++){ if(want>=seg[i-1]){out.push(pts[i]);want-=seg[i-1]}
+    else{const r=seg[i-1]?want/seg[i-1]:0;out.push({x:lerp(pts[i-1].x,pts[i].x,r),y:lerp(pts[i-1].y,pts[i].y,r)});break} }
+  return out;
+}
+const ptsPath=pts=>pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+const R={}; for(const f of regions.features) R[f.properties.name]=f.geometry;
+const SCAND=['Norway','Sweden','Denmark'];
+// verified coordinates (OSM Nominatim): Lindisfarne, Paris, Reykjavik, Qassiarsuk (Brattahlid area)
+const LIND=[-1.794,55.679], PARIS=[2.348,48.853], REYK=[-21.942,64.146], BRAT=[-45.607,61.165];
+const ROUTE1=[[5.3,60.4],[3.2,59.6],[0.8,57.8],[-0.8,56.4],LIND];
+const ROUTE2=[LIND,[-0.2,54.2],[1.2,51.8],[0.6,49.5],[1.4,49.2],PARIS];
+const ROUTE3=[[5.0,61.5],[-2,62.8],[-9,63.6],[-16,64.2],REYK];
+const ROUTE4=[REYK,[-28,64.6],[-36,63.4],[-42,61.9],BRAT];
+const CAM=[
+ [0.0,10,58,3.55,0,0],[1.6,13,60,3.9,-3,0],[2.7,15,62,4.15,0,4],[3.9,6,59,4.5,-5,8],
+ [5.0,-1,56.5,5.2,0,14],[6.2,0,53,5.0,4,10],[7.6,2.3,49.7,5.6,0,16],[8.9,0,51.5,4.25,-4,8],
+ [10.4,-13,63,3.95,0,6],[11.8,-23,63.6,3.75,3,4],[13.2,-36,62.2,3.6,0,4],[14.8,-22,59,3.2,0,0],
+ [16.5,-16,58,3.05,0,0],[18.2,-14,57.5,3.0,0,0]];
+function camAt(t){
+  let i=0; while(i<CAM.length-2&&t>CAM[i+1][0])i++;
+  const a=CAM[i],b=CAM[i+1],f=cubic((t-a[0])/(b[0]-a[0]));
+  return {center:[lerp(a[1],b[1],f),lerp(a[2],b[2],f)],zoom:lerp(a[3],b[3],f),bearing:lerp(a[4],b[4],f),pitch:lerp(a[5],b[5],f)};
+}
+// background desaturation focus (tutorial: saturation -50 on background)
+const DESAT=[[0,1],[2.5,1],[3.1,.45],[4.3,.45],[4.8,1],[5.0,.55],[6.1,.55],[6.5,1],[7.6,.55],[8.9,.55],[9.3,1],[10.6,.6],[11.9,.6],[12.2,1],[12.6,.6],[13.9,.6],[14.4,1],[18.2,1]];
+function desatAt(t){let i=0;while(i<DESAT.length-2&&t>DESAT[i+1][0])i++;const a=DESAT[i],b=DESAT[i+1];
+  return lerp(a[1],b[1],cubic((t-a[0])/(b[0]-a[0])))}
+const ICONS={
+ longship:'<svg viewBox="0 0 100 100"><path d="M12 68 Q50 84 86 62 L92 44 Q84 52 76 54 L24 56 Q14 56 8 46 Z" fill="#8a5a2b" stroke="#14213d" stroke-width="5"/><rect x="47" y="14" width="6" height="44" fill="#14213d"/><path d="M53 16 L76 26 L53 44 Z" fill="#d90429" stroke="#14213d" stroke-width="4"/><path d="M47 16 L28 28 L47 44 Z" fill="#fff" stroke="#14213d" stroke-width="4"/><circle cx="34" cy="63" r="6" fill="#ffd60a" stroke="#14213d" stroke-width="3"/><circle cx="52" cy="66" r="6" fill="#ffd60a" stroke="#14213d" stroke-width="3"/><circle cx="69" cy="62" r="6" fill="#ffd60a" stroke="#14213d" stroke-width="3"/></svg>',
+ church:'<svg viewBox="0 0 100 100"><path d="M50 8 v14 M42 15 h16" stroke="#14213d" stroke-width="7"/><path d="M26 88 V46 L50 28 L74 46 V88 Z" fill="#e8dcc0" stroke="#14213d" stroke-width="5"/><path d="M42 88 V64 a8 8 0 0 1 16 0 V88 Z" fill="#14213d"/></svg>',
+ tower:'<svg viewBox="0 0 100 100"><path d="M32 90 L42 30 h16 L68 90 Z" fill="#5b636b" stroke="#14213d" stroke-width="5"/><path d="M26 30 h48 M34 56 h32" stroke="#14213d" stroke-width="6"/><rect x="45" y="68" width="10" height="22" fill="#14213d"/></svg>',
+ house:'<svg viewBox="0 0 100 100"><path d="M14 52 L50 20 L86 52 Z" fill="#1e7a46" stroke="#14213d" stroke-width="5"/><rect x="26" y="52" width="48" height="36" fill="#e8dcc0" stroke="#14213d" stroke-width="5"/><rect x="43" y="64" width="14" height="24" fill="#8a5a2b"/></svg>'};
+const ICON_BEATS=[['longship',[15,62.5],0.5,1.4],['church',LIND,5.2,6.15],['tower',PARIS,7.85,8.8],
+ ['house',REYK,10.85,11.8],['house',BRAT,12.85,13.8]];
+const SHIPS=[[ROUTE1,3.7,5.05],[ROUTE2,6.3,7.95],[ROUTE3,9.5,11.05],[ROUTE4,12.0,13.35]];
+const WORDS=[["The",.30],["Vikings",.58],["didn't",.74],["just",1.12],["raid.",1.38],["They",1.72],["redrew",1.82],["the",2.14],["map.",2.34],
+["From",2.72],["Scandinavia,",2.74],["longships",3.68],["struck",4.16],["Lindisfarne",4.42],["in",4.94],["793,",5.40],
+["then",6.36],["rowed",6.60],["up",6.78],["the",7.02],["Seine",7.18],["to",7.34],["Paris",7.62],["in",7.80],["845.",8.42],
+["Westward,",9.34],["Norse",10.06],["settlers",10.06],["reached",10.32],["Iceland",10.72],["around",11.02],["874,",11.48],
+["and",12.26],["Greenland",12.70],["around",12.94],["985.",13.44],
+["In",14.26],["two",14.50],["centuries,",14.70],["raiders",15.34],["became",15.56],["settlers",15.84],["across",16.14],["an",16.64],["ocean.",16.80]];
+const CHUNKS=[[0,4],[5,8],[9,11],[12,15],[16,20],[21,24],[25,28],[29,31],[32,35],[36,38],[39,41],[42,44]];
+function captionAt(t){
+  for(const [a,b] of CHUNKS){
+    const start=WORDS[a][1], end=(b+1<WORDS.length?WORDS[b+1][1]:17.3);
+    if(t>=start-0.05&&t<end){
+      return WORDS.slice(a,b+1).map((w,i)=>{const wi=a+i;const next=wi+1<WORDS.length?WORDS[wi+1][1]:17.3;
+        return (t>=w[1]&&t<next)?`<span class="cur">${w[0]}</span>`:w[0]}).join(' ');
+    }
+  } return '';
+}
+const svg=document.getElementById('svg'),big=document.getElementById('big'),fact=document.getElementById('fact'),
+ label=document.getElementById('label'),approx=document.getElementById('approx'),iconsEl=document.getElementById('icons'),
+ cap=document.getElementById('caption'),sources=document.getElementById('sources');
+function setCard(el,text,t,tin,tout,fs){
+  const e=env(t,tin,tout,.45,.4);
+  el.textContent=text; if(fs)el.style.fontSize=fs+'px';
+  el.style.opacity=e.o;
+  el.style.left='50%';el.style.right='auto';el.style.margin='0';el.style.transform=`translateX(-50%) scale(${e.s})`;
+}
+window.__setFrame=(t)=>{
+  map.jumpTo(camAt(t));
+  mapEl.style.filter=`saturate(${desatAt(t).toFixed(3)})`;
+  let h=`<defs><pattern id="hatch" width="26" height="26" patternTransform="rotate(35)" patternUnits="userSpaceOnUse">
+    <rect width="26" height="26" fill="transparent"/><line x1="0" y1="0" x2="0" y2="26" stroke="rgba(255,255,255,.5)" stroke-width="7"/></pattern></defs>`;
+  // soft-light textured region fill + trim-path border draw-on
+  const region=(names,color,tin,tout,drawDur)=>{
+    const e=env(t,tin,tout,.7,.55); if(!e.o)return;
+    const pulse=1+.15*Math.sin(clamp((t-tin)/.8)*Math.PI);
+    for(const n of names){
+      h+=`<path d="${polyPath(R[n])}" fill="${color}" fill-opacity="${(.30*e.o*pulse).toFixed(3)}"/>`;
+      h+=`<path class="softfill" d="${polyPath(R[n])}" fill="${color}" fill-opacity="${(.95*e.o*pulse).toFixed(3)}"/>`;
+      h+=`<path d="${polyPath(R[n])}" fill="url(#hatch)" fill-opacity="${(.35*e.o).toFixed(3)}"/>`;
+      const f=cubic((t-tin)/drawDur);
+      h+=`<path d="${polyPath(R[n])}" fill="none" stroke="#ffffff" stroke-width="7" stroke-opacity="${.95*e.o}"
+        pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100*(1-f)).toFixed(1)}"
+        style="filter:drop-shadow(0 0 10px rgba(255,214,10,.9))"/>`;
+    }
+  };
+  region(SCAND,'#d90429',2.5,4.45,1.7);       // Scandinavia (region, not one state)
+  region(['Britain'],'#ffb703',4.9,6.2,1.0);
+  region(['France'],'#1d6fb8',7.55,9.0,1.0);
+  region(['Iceland'],'#1e7a46',10.55,12.0,1.0);
+  region(['Greenland'],'#1e7a46',12.55,14.0,1.0);
+  // dashed routes, mask-reveal draw-on, clear after beat (+ brief payoff redraw)
+  const route=(coords,tin,tout,drawDur)=>{
+    const e=env(t,tin,tout,.15,.5); if(!e.o)return;
+    const f=cubic((t-tin)/drawDur), pts=partial(coords,f);
+    h+=`<path d="${ptsPath(pts)}" fill="none" stroke="#14213d" stroke-width="15" stroke-linecap="round" stroke-dasharray="2 30" opacity="${.85*e.o}"/>`;
+    h+=`<path d="${ptsPath(pts)}" fill="none" stroke="#ffd60a" stroke-width="9" stroke-linecap="round" stroke-dasharray="2 30" opacity="${e.o}"
+      style="filter:drop-shadow(0 0 8px rgba(255,214,10,.95))"/>`;
+  };
+  route(ROUTE1,3.7,6.2,1.35); route(ROUTE2,6.3,9.05,1.65);
+  route(ROUTE3,9.5,12.05,1.55); route(ROUTE4,12.0,14.05,1.35);
+  route(ROUTE1,14.55,16.5,.9); route(ROUTE3,14.8,16.5,.9); route(ROUTE4,15.05,16.5,.9);
+  const marker=(c,tin,tout)=>{
+    const e=env(t,tin,tout,.3,.4); if(!e.o)return; const p=P(c);
+    const ring=26+52*cubic((t-tin)/.6);
+    h+=`<circle cx="${p.x}" cy="${p.y}" r="${ring}" fill="none" stroke="#d90429" stroke-width="8" opacity="${e.o*(1-cubic((t-tin)/.6)*.6)}"/>`;
+    h+=`<circle cx="${p.x}" cy="${p.y}" r="${16*e.s}" fill="#d90429" stroke="#fff" stroke-width="6" opacity="${e.o}"/>`;
+  };
+  marker(LIND,4.95,6.2); marker(PARIS,7.7,9.0); marker(REYK,10.7,12.0); marker(BRAT,12.7,14.0);
+  // leader lines for labels
+  const LABELS=[['SCANDINAVIA',[15,62.5],2.85,4.35,120,-190],['LINDISFARNE',LIND,5.0,6.15,150,-150],
+    ['PARIS',PARIS,7.75,8.95,150,-150],['ICELAND',REYK,10.8,11.95,60,-190],['GREENLAND',BRAT,12.8,13.95,90,-190]];
+  let lab=null;
+  for(const [txt,c,tin,tout,dx,dy] of LABELS){
+    const e=env(t,tin,tout,.45,.4);
+    if(e.o){const p=P(c),lx=p.x+dx,ly=p.y+dy;
+      const f=cubic((t-tin)/.45);
+      h+=`<line x1="${p.x}" y1="${p.y}" x2="${lerp(p.x,lx,f)}" y2="${lerp(p.y,ly+34,f)}" stroke="#fff" stroke-width="6" opacity="${e.o}"
+        style="filter:drop-shadow(0 3px 6px rgba(0,0,0,.5))"/>`;
+      lab={txt,lx,ly,e};break}
+  }
+  svg.innerHTML=h;
+  if(lab){label.textContent=lab.txt;label.style.opacity=lab.e.o;
+    label.style.left=lab.lx+'px';label.style.top=lab.ly+'px';
+    label.style.transform=`translate(-50%,-50%) scale(${lab.e.s})`;}
+  else label.style.opacity=0;
+  // approx chip follows route beats
+  const AP=[[1.2,58.2,4.0,5.7],[-12,63.9,10.0,11.6],[-34,63.2,12.4,13.9]];
+  let apDone=false;
+  for(const [lon,lat,tin,tout] of AP){const e=env(t,tin,tout,.45,.4);
+    if(e.o){const p=P([lon,lat]);approx.style.opacity=e.o;approx.style.left=p.x+'px';approx.style.top=p.y+'px';apDone=true;break}}
+  if(!apDone)approx.style.opacity=0;
+  setCard(big, t<1.75?'THE VIKINGS':(t<3.0?'REDREW THE MAP':(t<16.65?'RAIDERS → SETTLERS':'THEY REDREW THE MAP.')),
+    t, t<1.75?0.5:(t<3.0?1.78:(t<16.65?15.0:16.7)), t<1.75?1.72:(t<3.0?2.95:(t<16.65?16.6:18.05)),
+    t<16.65?88:62);
+  if(t>=3.0&&t<15.0) big.style.opacity=0;
+  setCard(fact, t<6.3?'793 · LINDISFARNE':(t<9.2?'845 · PARIS':(t<12.35?'c. 874 · ICELAND':'c. 985 · GREENLAND')),
+    t, t<6.3?5.15:(t<9.2?8.15:(t<12.35?11.2:13.2)), t<6.3?6.25:(t<9.2?9.15:(t<12.35?12.3:14.3)),58);
+  if(t<5.15||(t>=9.15&&t<11.2)||t>=14.3) fact.style.opacity=0;
+  // icon pops + travelling ships
+  let ih=ICON_BEATS.map(([ic,c,tin,tout])=>{
+    const e=env(t,tin,tout,.3,.35); if(!e.o)return '';
+    const p=P(c), rp=cubic((t-tin)/.45);
+    return `<div class="icon" style="left:${p.x}px;top:${p.y}px;opacity:${e.o};transform:scale(${e.s})"><span class="ring" style="transform:scale(${1+.55*rp});opacity:${.85*(1-rp)}"></span>${ICONS[ic]}</div>`;
+  }).join('');
+  for(const [coords,tin,tout] of SHIPS){
+    const e=env(t,tin,tout,.3,.4); if(!e.o)continue;
+    const f=cubic((t-tin)/(tout-tin-.15)), pts=partial(coords,Math.max(f,.001));
+    const b=pts[pts.length-1], a=pts[Math.max(0,pts.length-2)];
+    const ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;
+    ih+=`<div class="ship" style="left:${b.x}px;top:${b.y}px;opacity:${e.o};transform:rotate(${ang}deg) scale(${e.s})">${ICONS.longship}</div>`;
+  }
+  iconsEl.innerHTML=ih;
+  cap.innerHTML=captionAt(t);
+  sources.style.opacity=env(t,17.0,18.2,.45,.01).o;
+};
+window.__duration=18.2;
+</script></body></html>

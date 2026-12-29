@@ -1,0 +1,160 @@
+{
+ "glyphs": "/fonts/{fontstack}/{range}.pbf",
+ "layers": [
+  {
+   "id": "ocean",
+   "paint": {
+    "background-color": "#17456b"
+   },
+   "type": "background"
+  },
+  {
+   "id": "earth",
+   "paint": {
+    "fill-color": "#e6d7b8"
+   },
+   "source": "protomaps",
+   "source-layer": "earth",
+   "type": "fill"
+  },
+  {
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "forest",
+      "wood",
+      "grassland"
+     ]
+    ]
+   ],
+   "id": "landcover-wood",
+   "paint": {
+    "fill-color": "#b9c48f",
+    "fill-opacity": 0.45
+   },
+   "source": "protomaps",
+   "source-layer": "landcover",
+   "type": "fill"
+  },
+  {
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "lake",
+      "reservoir",
+      "water",
+      "bay",
+      "sea",
+      "ocean"
+     ]
+    ]
+   ],
+   "id": "water",
+   "paint": {
+    "fill-color": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     "ocean",
+     "#10202f",
+     "#7fa8bd"
+    ]
+   },
+   "source": "protomaps",
+   "source-layer": "water",
+   "type": "fill"
+  },
+  {
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "river",
+      "stream",
+      "canal"
+     ]
+    ]
+   ],
+   "id": "water-line",
+   "paint": {
+    "line-color": "#7fa8bd",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     0.6,
+     9,
+     2.2
+    ]
+   },
+   "source": "protomaps",
+   "source-layer": "water",
+   "type": "line"
+  },
+  {
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "highway"
+   ],
+   "id": "roads-major",
+   "minzoom": 8.5,
+   "paint": {
+    "line-color": "#c9b48c",
+    "line-opacity": 0.45,
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     7,
+     0.5,
+     10,
+     2.4
+    ]
+   },
+   "source": "protomaps",
+   "source-layer": "roads",
+   "type": "line"
+  }
+ ],
+ "name": "spike-dark-paper",
+ "sources": {
+  "protomaps": {
+   "attribution": "\u00a9 OpenStreetMap contributors",
+   "type": "vector",
+   "url": "pmtiles:///north-atlantic-z7.pmtiles"
+  }
+ },
+ "version": 8
+}

@@ -1,14 +1,25 @@
-# Map Animation Skill — Animated History & War Maps for YouTube Shorts
+# Map Animation Skill — Animated History & War Maps for YouTube Shorts and Long-Form Videos
 
 **Create accurate, narration-synced map animation videos**: animated war maps,
-history map Shorts, empire and battle map animations with fly-to camera
-movement, territory highlight pulses, symbol/icon pops and karaoke captions —
-using only open-licensed map data (MapLibre GL JS + Protomaps/OpenStreetMap,
-Natural Earth). An AI-agent skill for faceless YouTube documentary and
-history channels.
+history map Shorts, long-form history documentaries, empire and battle map
+animations with fly-to camera movement, territory highlight pulses,
+symbol/icon pops and karaoke captions — using only open-licensed map data
+(MapLibre GL JS + Protomaps/OpenStreetMap, Natural Earth). An AI-agent skill
+for faceless YouTube documentary and history channels. **Not only Shorts**:
+the same method serves long-form YouTube videos (16:9) and other
+formats/platforms, with pacing and safe zones adapted per format.
 
-Approved baseline: **v3 (2026-12-29)** — proven on a Maginot Line / Fall Gelb
-(May 1940) demo: 18.4s, 1080×1920, English narration.
+## Versions in this repository
+
+- **v3 (repository root)** — approved baseline (2026-12-29), proven on a
+  Maginot Line / Fall Gelb (May 1940) demo: 18.4s, 1080×1920. Kept intact
+  for comparison and fallback. Start at [SKILL.md](SKILL.md).
+- **v4 ([v4/](v4/))** — approved 2026-12-29, proven on a Vikings demo
+  (18.2s, 1080×1920) and judged better than v3. Adds trim-path border
+  draw-on, soft-light textured fill, background desaturation, route
+  mask-reveal with travelling icon, leader-line labels, 0.7s fades, cubic
+  ease, vignette/glow, and explicit Shorts + long-form format flexibility.
+  Current preferred method: [v4/SKILL.md](v4/SKILL.md).
 
 ## What this map animation skill does
 
@@ -32,31 +43,32 @@ Approved baseline: **v3 (2026-12-29)** — proven on a Maginot Line / Fall Gelb
 
 ## Who it is for
 
-Faceless YouTube Shorts creators making history videos, war map animations,
+Faceless YouTube creators making history videos, war map animations,
 ancient empire maps, World War I / World War II battle maps, geography facts
-and animated documentary shorts for a US/English audience.
+and animated documentaries — Shorts and long-form — for a US/English audience.
 
 ## Contents
 
-- `SKILL.md` — the skill itself (workflow, rules, QA checklist)
+- `SKILL.md` — v3 baseline skill (workflow, rules, QA checklist)
+- `v4/` — v4 skill: `v4/SKILL.md`, references, demo-v4 app template, scripts
 - `skill.yaml` — skill metadata
 - `references/` — production guide summary, element-lifecycle template,
-  data sources & licences, v4 experiment ideas (not part of the baseline)
+  data sources & licences, v4 experiment notes (now realised in `v4/`)
 - `templates/` — beat-sheet template and the demo-v3 app template
 - `scripts/` — ambience generator and QA check (ffprobe + contact sheet)
 
 ## Restore / install
 
 Copy this folder to `~/workspace/custom-skills/map-animation/` in a Muse
-workspace. The skill is then discoverable by searching "map animation".
-Large map data is intentionally not included; `templates/demo-v3-app/README.md`
-explains where to fetch it (open data only).
+workspace (v3 at root, v4 in `v4/`). The skill is then discoverable by
+searching "map animation". Large map data is intentionally not included;
+the template READMEs explain where to fetch it (open data only).
 
 ## Baseline rule
 
-New experiments must not overwrite this approved baseline. Only replace it
-after a new version is judged better and explicitly approved; otherwise keep
-v3, and keep developing map animation quality.
+New experiments must not overwrite an approved version. v4 was added beside
+v3 only after being judged better and explicitly approved; keep developing
+map animation quality in judged steps.
 
 ## FAQ
 
@@ -71,5 +83,6 @@ Yes — OpenStreetMap data under ODbL with visible attribution, and Natural
 Earth public-domain data. Avoid Mapbox/Esri/Google imagery screenshots.
 
 Keywords: map animation, animated map, war map animation, history map,
-empire map, battle map, YouTube Shorts, faceless documentary, MapLibre,
-OpenStreetMap, geography animation, animated history video, AI agent skill.
+empire map, battle map, YouTube Shorts, long-form documentary, faceless
+documentary, MapLibre, OpenStreetMap, geography animation, animated history
+video, AI agent skill.

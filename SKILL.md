@@ -124,6 +124,14 @@ version: "v3 approved baseline 2026-12-29"
 - Treat those ideas as experiments to judge against v3, not as baseline rules, until the user approves a version that uses them.
 - Present a v4 plan before production when the user asks for that order, and start only when they say so.
 
+## v4 approved — see v4/ folder
+
+- v4 (Vikings demo) was approved on 2026-12-29 as better than v3 and lives
+  in [v4/SKILL.md](v4/SKILL.md), beside this baseline, which stays intact.
+- Prefer v4 for new work. Videos are not only Shorts: long-form YouTube
+  (16:9) and other formats/platforms are in scope, with pacing and safe
+  zones adapted per format; accuracy, licensing and lifecycle rules hold.
+
 ## Available connectors
 
 - Use `muse.connector_search` to find other connectors and `muse.skill_search` to find related skills.
