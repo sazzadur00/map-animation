@@ -1,0 +1,246 @@
+{
+ "glyphs": "/fonts/{fontstack}/{range}.pbf",
+ "layers": [
+  {
+   "id": "ocean",
+   "paint": {
+    "background-color": "#17456b"
+   },
+   "type": "background"
+  },
+  {
+   "id": "earth",
+   "paint": {
+    "fill-color": "#e6d7b8"
+   },
+   "source": "protomaps",
+   "source-layer": "earth",
+   "type": "fill"
+  },
+  {
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "forest",
+      "wood",
+      "grassland"
+     ]
+    ]
+   ],
+   "id": "landcover-wood",
+   "paint": {
+    "fill-color": "#b9c48f",
+    "fill-opacity": 0.45
+   },
+   "source": "protomaps",
+   "source-layer": "landcover",
+   "type": "fill"
+  },
+  {
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "lake",
+      "reservoir",
+      "water",
+      "bay",
+      "sea",
+      "ocean"
+     ]
+    ]
+   ],
+   "id": "water",
+   "paint": {
+    "fill-color": [
+     "match",
+     [
+      "get",
+      "kind"
+     ],
+     "ocean",
+     "#10202f",
+     "#7fa8bd"
+    ]
+   },
+   "source": "protomaps",
+   "source-layer": "water",
+   "type": "fill"
+  },
+  {
+   "filter": [
+    "in",
+    [
+     "get",
+     "kind"
+    ],
+    [
+     "literal",
+     [
+      "river",
+      "stream",
+      "canal"
+     ]
+    ]
+   ],
+   "id": "water-line",
+   "paint": {
+    "line-color": "#7fa8bd",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     5,
+     0.6,
+     9,
+     2.2
+    ]
+   },
+   "source": "protomaps",
+   "source-layer": "water",
+   "type": "line"
+  },
+  {
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "highway"
+   ],
+   "id": "roads-major",
+   "minzoom": 8.5,
+   "paint": {
+    "line-color": "#c9b48c",
+    "line-opacity": 0.45,
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     7,
+     0.5,
+     10,
+     2.4
+    ]
+   },
+   "source": "protomaps",
+   "source-layer": "roads",
+   "type": "line"
+  },
+  {
+   "filter": [
+    "==",
+    [
+     "get",
+     "kind"
+    ],
+    "country"
+   ],
+   "id": "labels-country",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Medium"
+    ],
+    "text-letter-spacing": 0.18,
+    "text-size": 34,
+    "text-transform": "uppercase"
+   },
+   "paint": {
+    "text-color": "#4a3b28",
+    "text-halo-color": "#e6d7b8",
+    "text-halo-width": 2
+   },
+   "source": "protomaps",
+   "source-layer": "places",
+   "type": "symbol"
+  },
+  {
+   "filter": [
+    "all",
+    [
+     "==",
+     [
+      "get",
+      "kind"
+     ],
+     "locality"
+    ],
+    [
+     "<=",
+     [
+      "get",
+      "min_zoom"
+     ],
+     7
+    ]
+   ],
+   "id": "labels-city",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:en"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Noto Sans Regular"
+    ],
+    "text-size": 26
+   },
+   "minzoom": 7.6,
+   "paint": {
+    "text-color": "#33424f",
+    "text-halo-color": "#f2e8d2",
+    "text-halo-width": 2
+   },
+   "source": "protomaps",
+   "source-layer": "places",
+   "type": "symbol"
+  }
+ ],
+ "name": "spike-dark-paper",
+ "sources": {
+  "protomaps": {
+   "attribution": "\u00a9 OpenStreetMap contributors",
+   "type": "vector",
+   "url": "pmtiles:///western-europe-z10.pmtiles"
+  }
+ },
+ "version": 8
+}

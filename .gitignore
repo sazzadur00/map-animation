@@ -1,0 +1,14 @@
+# Large map data / renders — fetch or regenerate, do not commit
+*.pmtiles
+*.mbtiles
+*.mp4
+*.mov
+*.wav
+*.mp3
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+*.env
