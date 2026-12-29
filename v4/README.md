@@ -6,9 +6,10 @@ maps, history map videos, empire/battle map animations for **YouTube Shorts
 Approved 2026-12-29 after the Vikings demo — *"The Vikings didn't just raid.
 They redrew the map."* (18.2s, 1080×1920) — judged better than v3.
 
-The v3 approved baseline stays intact in the repository root
-([../SKILL.md](../SKILL.md)); this `v4/` folder is the current preferred
-method, kept separate so versions are easy to compare and restore.
+**v4 is now the current best / base method**: the repository root
+[../SKILL.md](../SKILL.md) is the v4 baseline skill, and this `v4/` folder
+holds its detail, techniques and templates. The previous v3 baseline is
+archived intact in [../v3/](../v3/) for reference and restore.
 
 ## What v4 adds over v3
 

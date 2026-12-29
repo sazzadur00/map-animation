@@ -2,30 +2,34 @@
 
 **Create accurate, narration-synced map animation videos**: animated war maps,
 history map Shorts, long-form history documentaries, empire and battle map
-animations with fly-to camera movement, territory highlight pulses,
-symbol/icon pops and karaoke captions — using only open-licensed map data
-(MapLibre GL JS + Protomaps/OpenStreetMap, Natural Earth). An AI-agent skill
-for faceless YouTube documentary and history channels. **Not only Shorts**:
-the same method serves long-form YouTube videos (16:9) and other
+animations with fly-to camera movement, border draw-on, soft-light textured
+fills, background desaturation, travelling route icons, territory highlight
+pulses, symbol/icon pops and karaoke captions — using only open-licensed map
+data (MapLibre GL JS + Protomaps/OpenStreetMap, Natural Earth). An AI-agent
+skill for faceless YouTube documentary and history channels. **Not only
+Shorts**: the same method serves long-form YouTube videos (16:9) and other
 formats/platforms, with pacing and safe zones adapted per format.
 
-## Versions in this repository
+## Versions in this repository (current best first)
 
-- **v3 (repository root)** — approved baseline (2026-12-29), proven on a
-  Maginot Line / Fall Gelb (May 1940) demo: 18.4s, 1080×1920. Kept intact
-  for comparison and fallback. Start at [SKILL.md](SKILL.md).
-- **v4 ([v4/](v4/))** — approved 2026-12-29, proven on a Vikings demo
-  (18.2s, 1080×1920) and judged better than v3. Adds trim-path border
-  draw-on, soft-light textured fill, background desaturation, route
-  mask-reveal with travelling icon, leader-line labels, 0.7s fades, cubic
-  ease, vignette/glow, and explicit Shorts + long-form format flexibility.
-  Current preferred method: [v4/SKILL.md](v4/SKILL.md).
+- **v4 — CURRENT BEST / BASE (repository root)** — approved baseline
+  (2026-12-29), proven on a Vikings demo: 18.2s, 1080x1920, judged better
+  than v3. Start here: [SKILL.md](SKILL.md). Detail, techniques and the
+  demo-v4 app template: [v4/](v4/) ([v4/SKILL.md](v4/SKILL.md)).
+- **v3 — previous baseline (archived in [v3/](v3/))** — approved 2026-12-29,
+  proven on a Maginot Line / Fall Gelb (May 1940) demo: 18.4s, 1080x1920.
+  Superseded by v4; kept intact below for reference, comparison and restore.
+  See [v3/README.md](v3/README.md).
 
 ## What this map animation skill does
 
 - **Step-by-step map storytelling** — every place named in the narration gets
   a camera fly-to/zoom, a color-change highlight pulse, a marker and an
   on-screen label or fact card, synced within ±0.3 seconds of the spoken name
+- **Border draw-on + soft-light fill** — a territory outline draws itself,
+  then a textured fill settles while the background desaturates for focus
+- **Route mask-reveal** — dashed routes draw themselves while an icon
+  (longship, ship, unit) travels along the path
 - **Symbol/icon pops** — when an army, empire or faction is mentioned, its
   icon pops up in the middle of its territory for ~1 second, then disappears,
   so viewers instantly know whose territory it is
@@ -49,34 +53,37 @@ and animated documentaries — Shorts and long-form — for a US/English audienc
 
 ## Contents
 
-- `SKILL.md` — v3 baseline skill (workflow, rules, QA checklist)
-- `v4/` — v4 skill: `v4/SKILL.md`, references, demo-v4 app template, scripts
-- `skill.yaml` — skill metadata
-- `references/` — production guide summary, element-lifecycle template,
-  data sources & licences, v4 experiment notes (now realised in `v4/`)
-- `templates/` — beat-sheet template and the demo-v3 app template
-- `scripts/` — ambience generator and QA check (ffprobe + contact sheet)
+- `SKILL.md` — **v4 current base skill** (workflow, rules, QA checklist)
+- `v4/` — v4 detail: `v4/SKILL.md`, techniques/lifecycle reference,
+  demo-v4 app template, scripts
+- `v3/` — archived previous baseline: v3 `SKILL.md`, references, templates
+  (beat sheet + demo-v3 app), scripts
+- `skill.yaml` — skill metadata (v4)
+- `references/`, `templates/beat-sheet-template.md`, `scripts/` — shared
+  references and tools originating from v3, still valid under v4
+  (`references/v4-experiments.md` is the historical log that led to v4)
 
 ## Restore / install
 
 Copy this folder to `~/workspace/custom-skills/map-animation/` in a Muse
-workspace (v3 at root, v4 in `v4/`). The skill is then discoverable by
-searching "map animation". Large map data is intentionally not included;
-the template READMEs explain where to fetch it (open data only).
+workspace (v4 base at root, v4 detail in `v4/`, v3 archive in `v3/`). The
+skill is then discoverable by searching "map animation". Large map data is
+intentionally not included; the template READMEs explain where to fetch it
+(open data only).
 
 ## Baseline rule
 
-New experiments must not overwrite an approved version. v4 was added beside
-v3 only after being judged better and explicitly approved; keep developing
-map animation quality in judged steps.
+The current base is **v4**. New experiments must not overwrite it; build them
+beside it and promote only after being judged better and explicitly
+approved. Keep developing map animation quality in judged steps.
 
 ## FAQ
 
 **How do you animate a map for a history Short?**
 Plan beats from the narration, verify every date/border/coordinate against
 sources, render an open-data basemap with MapLibre, choreograph fly-to camera
-moves to each named place, add brief icon pops and highlight pulses with a
-strict element lifecycle, then QA the output frame by frame.
+moves to each named place, add border draw-on, brief icon pops and highlight
+pulses with a strict element lifecycle, then QA the output frame by frame.
 
 **Is the map data free for monetized YouTube videos?**
 Yes — OpenStreetMap data under ODbL with visible attribution, and Natural

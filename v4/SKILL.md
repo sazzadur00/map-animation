@@ -12,8 +12,9 @@ version: "v4 approved 2026-12-29 (Vikings demo, judged better than v3)"
   (`vikings-demo-v4.mp4`, 18.2s, 1080x1920), judged better than v3 with no
   problems. It combines the v3 approved baseline (repo root `../SKILL.md`)
   with tutorial-learned techniques, implemented in our own style.
-- The v3 baseline stays intact at the repository root for comparison and
-  fallback. This folder is the current preferred method.
+- v4 is the current best/base: the repository root `../SKILL.md` is the v4
+  baseline skill; this folder holds v4 detail/templates. The previous v3
+  baseline is archived intact in `../v3/` for comparison and fallback.
 - Keep developing in small judged steps: present each new version, and only
   promote it after the user approves it as better.
 
@@ -38,7 +39,7 @@ size to the format. Accuracy, licensing and lifecycle rules never change.
 
 ## Everything from v3 still applies
 
-Read `../SKILL.md` first. In particular: verify every fact/date/border/
+Read the root `../SKILL.md` (v4 base, includes the full v3 rules) first. In particular: verify every fact/date/border/
 coordinate against sources; dated historical borders; dashed "approx."
 routes; disputed numbers approximate or omitted; source line at the end;
 open-licensed data only (MapLibre + Protomaps/OpenStreetMap ODbL with

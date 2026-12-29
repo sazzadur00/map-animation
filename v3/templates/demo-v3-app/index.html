@@ -1,0 +1,207 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="/node_modules/maplibre-gl/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+ html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#17456b;font-family:"Noto Sans",Arial,sans-serif}
+ #map{position:absolute;inset:0}
+ #svg{position:absolute;inset:0;width:1080px;height:1920px;pointer-events:none}
+ .card{position:absolute;left:0;right:0;margin:0 auto;width:max-content;max-width:1000px;background:#14213d;color:#fff;font-weight:900;
+   letter-spacing:.02em;text-align:center;border-radius:18px;padding:18px 34px;box-shadow:0 10px 30px rgba(0,0,0,.35);white-space:nowrap}
+ #big{top:120px;font-size:92px}
+ #fact{top:250px;font-size:56px;background:#d90429}
+ #label{position:absolute;background:#fff;color:#14213d;font-weight:900;font-size:44px;padding:10px 22px;border-radius:12px;
+   box-shadow:0 8px 24px rgba(0,0,0,.3);white-space:nowrap;transform:translate(-50%,-130%)}
+ .icon{position:absolute;width:184px;height:184px;margin:-92px 0 0 -92px;background:#fff;border:7px solid #14213d;border-radius:50%;
+   box-shadow:0 12px 32px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center}
+ .icon svg{width:128px;height:128px}
+ .ring{position:absolute;inset:-14px;border:9px solid #d90429;border-radius:50%;pointer-events:none}
+ #caption{position:absolute;left:60px;right:60px;bottom:170px;text-align:center;color:#fff;font-size:62px;font-weight:900;
+   line-height:1.18;text-shadow:0 4px 0 #14213d,0 8px 24px rgba(0,0,0,.55)}
+ #caption .cur{background:#ffb703;color:#14213d;padding:0 14px;border-radius:12px;text-shadow:none}
+ #attrib{position:absolute;right:16px;bottom:14px;color:#fff;font-size:25px;background:rgba(10,25,40,.62);padding:5px 14px;border-radius:8px}
+ #sources{position:absolute;left:40px;bottom:14px;color:#fff;font-size:25px;background:rgba(10,25,40,.62);padding:5px 14px;border-radius:8px}
+</style></head><body>
+<div id="map"></div><svg id="svg"></svg>
+<div id="big" class="card" style="opacity:0"></div>
+<div id="fact" class="card" style="opacity:0"></div>
+<div id="label" style="opacity:0"></div>
+<div id="icons"></div>
+<div id="caption"></div>
+<div id="sources" style="opacity:0">Sources: Britannica · Borders 1938: historical-basemaps</div>
+<div id="attrib">© OpenStreetMap contributors · Protomaps</div>
+<script src="/node_modules/pmtiles/dist/pmtiles.js"></script>
+<script type="module">
+import * as maplibregl from '/node_modules/maplibre-gl/dist/maplibre-gl.mjs';
+const protocol=new pmtiles.Protocol(); maplibregl.addProtocol('pmtiles',protocol.tile);
+const style=await (await fetch('/style.json')).json();
+const countries=await (await fetch('/countries1939.json')).json();
+const meuse=await (await fetch('/meuse.json')).json();
+const map=new maplibregl.Map({container:'map',style,center:[2.6,47.8],zoom:5.4,attributionControl:false,interactive:false,fadeDuration:0,canvasContextAttributes:{preserveDrawingBuffer:true}});
+window.__map=map; window.__errors=[]; map.on('error',e=>window.__errors.push(String(e.error&&e.error.message||e)));
+map.on('load',()=>{window.__loaded=true;});
+
+// ---------- helpers ----------
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ss=x=>{x=clamp(x);return x*x*(3-2*x)};
+const lerp=(a,b,f)=>a+(b-a)*f;
+// element envelope: fade/scale in, hold, out. Returns {o,s}
+function env(t,tin,tout,fin=.28,fout=.32){
+  if(t<tin||t>tout) return {o:0,s:.6};
+  const i=ss((t-tin)/fin), o=1-ss((t-(tout-fout))/fout);
+  const pop=1+.22*Math.sin(clamp((t-tin)/fin)*Math.PI); // spring overshoot
+  return {o:Math.min(i,o),s:(.55+.45*i)*pop};
+}
+const P=c=>map.project(c);
+function pathOf(coords){return coords.map((c,i)=>{const p=P(c);return (i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)}).join(' ')}
+function polyPath(geom){
+  const polys=geom.type==='Polygon'?[geom.coordinates]:geom.coordinates;
+  return polys.map(poly=>poly.map(ring=>pathOf(ring)+' Z').join(' ')).join(' ');
+}
+function partial(coords,f){ // first f fraction of polyline by segment count approx by length
+  const pts=coords.map(c=>P(c)); let total=0; const seg=[];
+  for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);seg.push(d);total+=d}
+  let want=total*f, out=[pts[0]];
+  for(let i=1;i<pts.length;i++){ if(want>=seg[i-1]){out.push(pts[i]);want-=seg[i-1]}
+    else{const r=seg[i-1]?want/seg[i-1]:0;out.push({x:lerp(pts[i-1].x,pts[i].x,r),y:lerp(pts[i-1].y,pts[i].y,r)});break} }
+  return out;
+}
+const ptsPath=pts=>pts.map((p,i)=>(i?'L':'M')+p.x.toFixed(1)+' '+p.y.toFixed(1)).join(' ');
+function arrowHead(pts,color,size=44){
+  if(pts.length<2)return '';
+  const a=pts[pts.length-2],b=pts[pts.length-1],ang=Math.atan2(b.y-a.y,b.x-a.x);
+  const p1=[b.x-size*Math.cos(ang-.42),b.y-size*Math.sin(ang-.42)],p2=[b.x-size*Math.cos(ang+.42),b.y-size*Math.sin(ang+.42)];
+  return `<path d="M${b.x} ${b.y} L${p1[0]} ${p1[1]} L${p2[0]} ${p2[1]} Z" fill="${color}"/>`;
+}
+// ---------- data ----------
+const C={}; for(const f of countries.features) C[f.properties.name]=f.geometry;
+const MAGINOT=[[7.59,47.56],[7.34,47.75],[7.55,48.15],[7.70,48.58],[7.95,48.95],[7.45,49.12],[6.99,49.24],[6.55,49.30],[6.17,49.36],[5.77,49.51],[5.37,49.52]];
+const ARC=[[7.4,50.9],[6.2,51.25],[4.9,51.15],[3.9,50.75],[3.15,50.15]];
+const RACE=[[4.94,49.70],[4.35,49.95],[3.70,50.12],[2.95,50.18],[2.35,50.14],[1.90,50.10]];
+const POCKET=[[2.30,51.06],[3.06,50.63],[4.10,50.50],[4.45,50.85],[3.60,51.30],[2.75,51.32],[2.30,51.06]];
+const CAM=[ // t, lon, lat, zoom, bearing, pitch
+ [0.0,2.6,47.9,5.35,0,0],[1.7,3.1,48.2,5.75,-4,0],[2.6,5.9,49.85,6.0,6,0],[3.7,4.6,50.2,6.3,-10,8],
+ [4.5,5.3,49.25,6.7,0,10],[5.6,6.35,48.95,7.15,8,14],[7.1,5.95,49.35,6.95,0,10],[7.9,4.55,50.55,7.35,-6,12],
+ [8.8,5.15,49.95,7.95,0,24],[9.8,4.94,49.72,8.55,0,28],[11.1,3.7,50.0,7.25,-8,14],[12.2,2.0,50.18,7.75,0,16],
+ [13.6,3.35,50.78,7.0,0,10],[15.0,3.9,49.15,6.25,0,0],[16.3,5.7,49.05,6.7,4,8],[18.4,3.95,49.25,6.1,0,0]];
+function camAt(t){
+  let i=0; while(i<CAM.length-2&&t>CAM[i+1][0])i++;
+  const a=CAM[i],b=CAM[i+1],f=ss((t-a[0])/(b[0]-a[0]));
+  return {center:[lerp(a[1],b[1],f),lerp(a[2],b[2],f)],zoom:lerp(a[3],b[3],f),bearing:lerp(a[4],b[4],f),pitch:lerp(a[5],b[5],f)};
+}
+// ---------- icons (own simple vector drawings) ----------
+const ICONS={
+ shield:'<svg viewBox="0 0 100 100"><path d="M50 6 L86 18 V48 C86 72 70 86 50 96 C30 86 14 72 14 48 V18 Z" fill="#1d6fb8" stroke="#14213d" stroke-width="5"/><path d="M50 6 V96 C30 86 14 72 14 48 V18 Z" fill="#fff" opacity=".85"/><path d="M50 6 L86 18 V48 C86 72 70 86 50 96 Z" fill="#d90429" opacity=".9"/></svg>',
+ fort:'<svg viewBox="0 0 100 100"><path d="M14 88 V34 h14 V20 h16 v14 h12 V20 h16 v14 h14 v54 Z" fill="#8a5a2b" stroke="#14213d" stroke-width="5"/><rect x="42" y="58" width="16" height="30" rx="8" fill="#14213d"/></svg>',
+ tank:'<svg viewBox="0 0 100 100"><rect x="8" y="62" width="72" height="20" rx="10" fill="#3a3f44" stroke="#14213d" stroke-width="5"/><circle cx="24" cy="72" r="6" fill="#fff"/><circle cx="46" cy="72" r="6" fill="#fff"/><circle cx="66" cy="72" r="6" fill="#fff"/><path d="M26 62 L38 42 h30 l12 20 Z" fill="#5b636b" stroke="#14213d" stroke-width="5"/><rect x="62" y="34" width="34" height="9" rx="4" fill="#14213d"/></svg>',
+ flagBE:'<svg viewBox="0 0 100 100"><rect x="16" y="18" width="22" height="64" fill="#111"/><rect x="38" y="18" width="22" height="64" fill="#ffd60a"/><rect x="60" y="18" width="22" height="64" fill="#d90429"/><rect x="16" y="18" width="66" height="64" fill="none" stroke="#14213d" stroke-width="5"/></svg>',
+ tree:'<svg viewBox="0 0 100 100"><path d="M50 6 L78 48 H62 L84 76 H16 L38 48 H22 Z" fill="#1e7a46" stroke="#14213d" stroke-width="5"/><rect x="44" y="76" width="12" height="16" fill="#8a5a2b"/></svg>',
+ bridge:'<svg viewBox="0 0 100 100"><path d="M6 66 Q50 26 94 66" fill="none" stroke="#14213d" stroke-width="9"/><path d="M18 66 V44 M50 66 V34 M82 66 V44" stroke="#14213d" stroke-width="7"/><path d="M6 84 q11-9 22 0 t22 0 t22 0 t22 0" fill="none" stroke="#1d6fb8" stroke-width="8"/></svg>',
+ wave:'<svg viewBox="0 0 100 100"><path d="M4 38 q12-13 24 0 t24 0 t24 0 t20 0" fill="none" stroke="#1d6fb8" stroke-width="10"/><path d="M4 66 q12-13 24 0 t24 0 t24 0 t20 0" fill="none" stroke="#14213d" stroke-width="10"/></svg>',
+ trap:'<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="36" fill="none" stroke="#d90429" stroke-width="10" stroke-dasharray="14 10"/><circle cx="50" cy="50" r="10" fill="#14213d"/></svg>'};
+const ICON_BEATS=[ // icon, lonlat, in, out
+ ['shield',[2.45,47.15],0.45,1.55],['tank',[8.6,50.6],2.25,3.35],
+ ['fort',[7.0,48.75],5.35,6.35],['fort',[6.17,49.36],5.95,6.95],
+ ['flagBE',[4.35,50.85],7.55,8.55],['tree',[5.45,50.05],8.55,9.55],
+ ['bridge',[4.94,49.70],10.15,11.25],['wave',[1.15,50.42],12.15,13.15],
+ ['trap',[3.55,50.82],13.55,14.65],['shield',[6.2,49.0],16.0,17.0]];
+// ---------- captions (script words, narration starts 0.30s) ----------
+const WORDS=[["France",.30],["built",.72],["a",1.02],["mighty",1.26],["wall.",1.48],["Germany",2.20],["simply",2.40],["walked",2.80],["around",3.12],["it.",3.38],["In",3.92],["May",4.10],["1940,",4.28],["the",5.20],["Maginot",5.28],["Line",5.75],["guarded",5.96],["the",6.30],["German",6.60],["border,",6.78],["not",7.38],["Belgium.",7.54],["Through",8.38],["the",8.50],["Ardennes,",8.62],["tanks",9.50],["crossed",9.56],["the",9.90],["Meuse",10.14],["at",10.40],["Sedan,",10.66],["raced",11.52],["to",11.68],["the",11.90],["Channel",12.04],["near",12.32],["Abbeville,",12.54],["and",12.96],["trapped",13.44],["the",13.76],["Allied",14.02],["armies.",14.20],["The",15.02],["line",15.20],["held.",15.42],["The",16.06],["attack",16.20],["came",16.54],["where",16.86],["it",17.00],["didn't.",17.18]];
+const CHUNKS=[[0,4],[5,9],[10,12],[13,15],[16,18],[19,21],[22,24],[25,27],[28,30],[31,33],[34,36],[37,39],[40,41],[42,44],[45,47],[48,50]];
+function captionAt(t){
+  for(const [a,b] of CHUNKS){
+    const start=WORDS[a][1], end=(b+1<WORDS.length?WORDS[b+1][1]:17.9);
+    if(t>=start-0.05&&t<end){
+      return WORDS.slice(a,b+1).map((w,i)=>{const wi=a+i;const next=wi+1<WORDS.length?WORDS[wi+1][1]:17.9;
+        return (t>=w[1]&&t<next)?`<span class="cur">${w[0]}</span>`:w[0]}).join(' ');
+    }
+  } return '';
+}
+// ---------- frame ----------
+const svg=document.getElementById('svg'),big=document.getElementById('big'),fact=document.getElementById('fact'),
+ label=document.getElementById('label'),iconsEl=document.getElementById('icons'),cap=document.getElementById('caption'),
+ sources=document.getElementById('sources');
+function setCard(el,text,t,tin,tout){
+  const e=env(t,tin,tout,.25,.3);
+  el.textContent=text; el.style.opacity=e.o; el.style.left=((1080-el.offsetWidth)/2)+'px'; el.style.right='auto';
+  el.style.transform=`scale(${e.s})`;
+}
+window.__setFrame=(t)=>{
+  map.jumpTo(camAt(t));
+  let h='';
+  // 1939 borders (basemap layer, subtle)
+  for(const name of Object.keys(C)){
+    h+=`<path d="${polyPath(C[name])}" fill="none" stroke="rgba(20,33,61,.45)" stroke-width="3" stroke-dasharray="10 7"/>`;
+  }
+  const fill=(name,color,tin,tout,op=.55)=>{
+    const e=env(t,tin,tout,.35,.4); if(!e.o)return;
+    const pulse=1+.18*Math.sin(clamp((t-tin)/.7)*Math.PI);
+    h+=`<path d="${polyPath(C[name])}" fill="${color}" fill-opacity="${(op*e.o*pulse).toFixed(3)}" stroke="#fff" stroke-width="6" stroke-opacity="${e.o}"/>`;
+  };
+  fill('France','#1d6fb8',0.25,1.85);
+  fill('Germany','#d90429',2.15,3.55,.42);
+  fill('Belgium','#ffb703',7.45,8.65,.62);
+  // Maginot line (draw-on, then clears; brief re-pulse at end)
+  for(const [tin,tout] of [[5.15,7.35],[15.95,17.15]]){
+    const e=env(t,tin,tout,.2,.35); if(e.o){
+      const f=ss((t-tin)/1.1), pts=partial(MAGINOT,f);
+      h+=`<path d="${ptsPath(pts)}" fill="none" stroke="#14213d" stroke-width="17" stroke-linecap="round" opacity="${.9*e.o}"/>`;
+      h+=`<path d="${ptsPath(pts)}" fill="none" stroke="#ffd60a" stroke-width="8" stroke-linecap="round" stroke-dasharray="4 26" opacity="${e.o}"/>`;
+    }
+  }
+  // arrows (each clears after its beat)
+  const arrow=(coords,tin,tout,color,w=26)=>{
+    const e=env(t,tin,tout,.15,.35); if(!e.o)return;
+    const f=ss((t-tin)/1.0), pts=partial(coords,f);
+    h+=`<path d="${ptsPath(pts)}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" opacity="${.92*e.o}"/>`+arrowHead(pts,color,58).replace('/>',` opacity="${e.o}"/>`);
+  };
+  arrow(ARC,2.45,4.0,'#d90429');
+  arrow([[5.9,50.15],[5.35,49.95],[4.94,49.72]],9.55,11.25,'#d90429');
+  arrow(RACE,11.4,13.0,'#d90429',19);
+  // Ardennes forest highlight
+  {const e=env(t,8.5,9.75,.3,.35); if(e.o){const p=P([5.35,49.98]);
+    h+=`<ellipse cx="${p.x}" cy="${p.y}" rx="${210*e.s}" ry="${130*e.s}" fill="#1e7a46" fill-opacity="${.38*e.o}" stroke="#1e7a46" stroke-width="6" stroke-opacity="${e.o}"/>`;}}
+  // Meuse highlight
+  {const e=env(t,9.85,11.3,.3,.35); if(e.o){
+    for(const f of meuse.features) h+=`<path d="${pathOf(f.geometry.coordinates)}" fill="none" stroke="#00a6fb" stroke-width="13" stroke-linecap="round" opacity="${.95*e.o}"/>`;}}
+  // markers
+  const marker=(c,tin,tout,color='#d90429')=>{
+    const e=env(t,tin,tout,.22,.3); if(!e.o)return; const p=P(c);
+    const ring=26+46*ss((t-tin)/.55);
+    h+=`<circle cx="${p.x}" cy="${p.y}" r="${ring}" fill="none" stroke="${color}" stroke-width="8" opacity="${e.o*(1-ss((t-tin)/.55)*.6)}"/>`;
+    h+=`<circle cx="${p.x}" cy="${p.y}" r="${17*e.s}" fill="${color}" stroke="#fff" stroke-width="6" opacity="${e.o}"/>`;
+  };
+  marker([5.37,49.52],7.5,8.65,'#d90429');      // Montmedy gap
+  marker([4.94,49.70],10.35,11.35);              // Sedan
+  marker([1.83,50.11],12.25,13.3);               // Abbeville
+  marker([2.38,51.03],13.55,14.7,'#14213d');     // Dunkirk
+  // Allied pocket (schematic dashed, clears)
+  {const e=env(t,13.35,14.8,.35,.4); if(e.o){
+    h+=`<path d="${pathOf(POCKET)} Z" fill="#14213d" fill-opacity="${.30*e.o}" stroke="#14213d" stroke-width="7" stroke-dasharray="18 13" stroke-opacity="${e.o}"/>`;}}
+  svg.innerHTML=h;
+  // cards / labels
+  setCard(big, t<3.9?'A MIGHTY WALL':(t<5.0?'MAY 1940':(t<16.1?'THE LINE HELD.':"THE ATTACK CAME WHERE IT DIDN'T.")),
+          t, t<3.9?0.65:(t<5.0?3.95:(t<16.1?15.05:16.15)), t<3.9?1.95:(t<5.0?4.95:(t<16.1?16.05:17.95)));
+  if(t>=16.1) big.style.fontSize='47px'; else big.style.fontSize='92px';
+  setCard(fact, t<8.8?'NOT BELGIUM':(t<11.4?'13 MAY 1940':(t<13.3?'20 MAY · THE CHANNEL':'ALLIED ARMIES TRAPPED')),
+          t, t<8.8?7.65:(t<11.4?10.35:(t<13.3?12.15:13.5)), t<8.8?8.75:(t<11.4?11.35:(t<13.3?13.25:14.75)));
+  const LABELS=[['MAGINOT LINE',[6.35,49.62],5.45,7.25],['ARDENNES',[5.35,50.22],8.6,9.7],
+    ['SEDAN · MEUSE',[4.94,49.70],10.45,11.3],['ABBEVILLE',[1.83,50.11],12.4,13.25],['DUNKIRK',[2.38,51.03],13.7,14.65]];
+  let labDone=false;
+  for(const [txt,c,tin,tout] of LABELS){
+    const e=env(t,tin,tout,.22,.3);
+    if(e.o){const p=P(c);label.textContent=txt;label.style.opacity=e.o;
+      label.style.left=p.x+'px';label.style.top=p.y+'px';
+      label.style.transform=`translate(-50%,-135%) scale(${e.s})`;labDone=true;break}
+  }
+  if(!labDone)label.style.opacity=0;
+  // icon pops
+  iconsEl.innerHTML=ICON_BEATS.map(([ic,c,tin,tout])=>{
+    const e=env(t,tin,tout,.22,.28); if(!e.o)return '';
+    const p=P(c);
+    const rp=ss((t-tin)/.45);
+    return `<div class="icon" style="left:${p.x}px;top:${p.y}px;opacity:${e.o};transform:scale(${e.s})"><span class="ring" style="transform:scale(${1+.55*rp});opacity:${.85*(1-rp)}"></span>${ICONS[ic]}</div>`;
+  }).join('');
+  cap.innerHTML=captionAt(t);
+  sources.style.opacity=env(t,17.0,18.4,.3,.01).o;
+};
+window.__duration=18.4;
+</script></body></html>
